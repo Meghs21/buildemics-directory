@@ -43,11 +43,15 @@ export type Project = z.infer<typeof ProjectItem>;
 export type Link = z.infer<typeof LinkItem>;
 
 export function siteUrl() {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  // On Vercel, a leftover localhost value from a copied .env must not leak into sitemaps/JSON-LD.
   const raw =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "http://localhost:3000");
+    configured && !(vercel && configured.includes("localhost"))
+      ? configured
+      : vercel
+        ? `https://${vercel}`
+        : "http://localhost:3000";
   return raw.replace(/\/$/, "");
 }
 
