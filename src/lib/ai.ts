@@ -45,7 +45,7 @@ const responseSchema = {
   properties: {
     name: str,
     school: str,
-    grade: { ...str, description: "e.g. 'Grade 11'. Empty if unknown." },
+    grade: { ...str, description: "Always 'Grade N' with an Arabic numeral, e.g. 'Class XI' or '11th std' -> 'Grade 11'. Empty if unknown." },
     city: str,
     headline: { ...str, description: "One line, max 90 characters, specific to this student." },
     bio: { ...str, description: "2-3 sentences, third person, factual, no hype." },
@@ -142,6 +142,7 @@ export function normaliseCard(c: Card): Card {
   return {
     ...c,
     name: c.name.trim(),
+    grade: normaliseGrade(c.grade),
     headline: c.headline.trim().slice(0, 120),
     skills: uniq(c.skills, 15),
     subjects: uniq(c.subjects, 6),
@@ -152,6 +153,17 @@ export function normaliseCard(c: Card): Card {
       .map((p) => ({ ...p, tech: uniq(p.tech, 8), url: cleanUrl(p.url ?? "") })),
     links: c.links.map((l) => ({ label: l.label.trim() || "Link", url: cleanUrl(l.url) })).filter((l) => l.url).slice(0, 8),
   };
+}
+
+const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10, xi: 11, xii: 12 };
+
+/** "Class XI", "11th std", "grade 11" -> "Grade 11", so directory filters don't split. */
+export function normaliseGrade(g: string) {
+  const s = g.trim();
+  const num = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b/)?.[1];
+  const roman = s.match(/\b(xii|xi|x|ix|viii|vii|vi|v|iv|iii|ii|i)\b/i)?.[1];
+  const n = num ? Number(num) : roman ? ROMAN[roman.toLowerCase()] : undefined;
+  return n && n >= 1 && n <= 12 ? `Grade ${n}` : s;
 }
 
 export async function embed(text: string, kind: "doc" | "query"): Promise<number[] | null> {
