@@ -2,7 +2,32 @@ import "server-only";
 import { GoogleGenAI, Type } from "@google/genai";
 import { CardSchema, type Card, cleanUrl } from "./profile";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+// Tried in order when the primary model is overloaded (503) or rate-limited (429).
+const FALLBACKS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
+
+function isTransient(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /\b(429|500|503|504)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand|fetch failed/i.test(msg);
+}
+
+/** Retries a Gemini call once on the same model, then walks the fallback list. */
+async function withFallback<T>(call: (model: string) => Promise<T>): Promise<T> {
+  const models = [MODEL, ...FALLBACKS.filter((m) => m !== MODEL)];
+  let last: unknown;
+  for (const [i, model] of models.entries()) {
+    try {
+      return await call(model);
+    } catch (e) {
+      last = e;
+      if (!isTransient(e)) break;
+      console.warn(`Gemini ${model} unavailable (${i + 1}/${models.length}):`, String((e as Error)?.message).slice(0, 80));
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (isTransient(last)) throw new Error("The AI service is busy right now. Please try again in a minute.");
+  throw last instanceof Error ? last : new Error("Could not generate the card.");
+}
 const EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001";
 
 function client() {
@@ -78,16 +103,18 @@ export async function generateCard(input: UploadInput): Promise<Card> {
   if (input.existingName) parts.push({ text: `The student's account name is "${input.existingName}".` });
   if (!parts.length) throw new Error("Upload a resume or add at least one project.");
 
-  const res = await client().models.generateContent({
-    model: MODEL,
-    contents: [{ role: "user", parts }],
-    config: {
-      systemInstruction: SYSTEM,
-      responseMimeType: "application/json",
-      responseSchema,
-      temperature: 0.2,
-    },
-  });
+  const res = await withFallback((model) =>
+    client().models.generateContent({
+      model,
+      contents: [{ role: "user", parts }],
+      config: {
+        systemInstruction: SYSTEM,
+        responseMimeType: "application/json",
+        responseSchema,
+        temperature: 0.2,
+      },
+    }),
+  );
 
   let raw: unknown;
   try {

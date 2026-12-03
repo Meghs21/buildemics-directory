@@ -42,7 +42,7 @@ Next.js 16 (App Router, server actions) · TypeScript · Tailwind CSS 4 · Prism
 ```bash
 cp .env.example .env    # fill DATABASE_URL, DIRECT_URL, GEMINI_API_KEY, AUTH_SECRET
 npm install
-npm run db:push         # create tables
+npm run db:setup        # create tables (over HTTPS, port 443)
 npm run db:seed         # 10 sample students (+ demo login if DEMO_EMAIL/DEMO_PASSWORD set)
 npm run dev
 ```

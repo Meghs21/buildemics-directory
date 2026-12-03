@@ -26,7 +26,7 @@ export default async function OG({ params }: { params: Promise<{ slug: string }>
           </div>
         </div>
         <div style={{ display: "flex", gap: 12, fontSize: 24 }}>
-          {p?.featured && <div style={{ background: "white", color: "#5C1FD0", padding: "8px 18px", borderRadius: 999, fontWeight: 700 }}>★ Buildemics Researcher</div>}
+          {p?.featured && <div style={{ background: "white", color: "#5C1FD0", padding: "8px 18px", borderRadius: 999, fontWeight: 700 }}>Buildemics Researcher</div>}
           {(p?.subjects ?? []).slice(0, 3).map((s) => (
             <div key={s} style={{ background: "rgba(255,255,255,0.16)", padding: "8px 18px", borderRadius: 999 }}>{s}</div>
           ))}

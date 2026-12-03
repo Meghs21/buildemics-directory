@@ -29,14 +29,16 @@ export function ProfileEditor({ initial, email }: { initial: Initial; email: str
   const [gen, genAction, generating] = useActionState<GenState, FormData>(generateFromUpload, undefined);
   const [save, saveAction, saving] = useActionState<SaveState, FormData>(saveCard, undefined);
 
+  // When a new AI card arrives, load it into the editor (state adjusted during render, per React docs).
+  const [loadedAt, setLoadedAt] = useState<number | undefined>(undefined);
+  if (gen?.card && gen.at !== loadedAt) {
+    setLoadedAt(gen.at);
+    setCard({ ...gen.card, contactEmail: gen.card.contactEmail || card.contactEmail || email });
+    setHasCard(true);
+  }
   useEffect(() => {
-    if (gen?.card) {
-      setCard({ ...gen.card, contactEmail: gen.card.contactEmail || card.contactEmail || email });
-      setHasCard(true);
-      document.getElementById("review")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gen?.at]);
+    if (loadedAt) document.getElementById("review")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [loadedAt]);
 
   const set = <K extends keyof Card>(k: K, v: Card[K]) => setCard((c) => ({ ...c, [k]: v }));
   const live = initial.published && consent;
@@ -302,15 +304,14 @@ function Field(props: { label: string; value: string; onChange: (v: string) => v
 }
 
 function CommaInput({ values, onChange, placeholder }: { values: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
-  const [text, setText] = useState(values.join(", "));
-  useEffect(() => setText(values.join(", ")), [values]);
+  // Uncontrolled: remounted (via key) whenever the values change from outside, e.g. after AI regeneration.
   return (
     <input
+      key={values.join("|")}
       className="input"
       placeholder={placeholder}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => onChange(text.split(",").map((s) => s.trim()).filter(Boolean))}
+      defaultValue={values.join(", ")}
+      onBlur={(e) => onChange(e.target.value.split(",").map((s) => s.trim()).filter(Boolean))}
     />
   );
 }

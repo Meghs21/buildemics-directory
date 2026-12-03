@@ -12,6 +12,11 @@ export async function allPublic() {
 
 const norm = (s: string) => s.toLowerCase().trim();
 
+// Words too generic in a student-research directory to count as a keyword match.
+const STOPWORDS = new Set(
+  "a an and are by did do does for from has have in into is of on or the to who with which that this those students student kids people someone anyone working worked work doing done research researched project projects interested about show find me".split(" "),
+);
+
 /**
  * Directory search. Featured (Buildemics Researcher) students always rank first,
  * then results are ordered by relevance: keyword hits plus, when a query is given,
@@ -27,7 +32,7 @@ export async function searchDirectory(f: Filters) {
     grades: topValues(rows.map((r) => (r.pub.grade ? [r.pub.grade] : []))).sort((a, b) => gradeNum(a) - gradeNum(b)),
   };
 
-  let filtered = rows.filter(({ pub }) => {
+  const filtered = rows.filter(({ pub }) => {
     if (f.skill && !pub.skills.some((s) => norm(s) === norm(f.skill!))) return false;
     if (f.subject && !pub.subjects.some((s) => norm(s) === norm(f.subject!))) return false;
     if (f.grade && norm(pub.grade) !== norm(f.grade)) return false;
@@ -39,15 +44,18 @@ export async function searchDirectory(f: Filters) {
   if (q) {
     const qv = await embed(q, "query");
     semantic = !!qv;
-    const terms = q.split(/\s+/).filter((t) => t.length > 1);
-    scored = filtered.map(({ pub, embedding }) => {
+    const terms = q.split(/[^a-z0-9+#.]+/).filter((t) => t.length > 1 && !STOPWORDS.has(t));
+    const rowsScored = filtered.map(({ pub, embedding }) => {
       const text = norm(profileToText(pub));
       const kw = terms.length ? terms.filter((t) => text.includes(t)).length / terms.length : 0;
       const sem = qv && embedding.length ? cosine(qv, embedding) : 0;
       return { pub, score: kw * 0.6 + sem, kw, sem };
-    })
-      // keep keyword matches, and semantic matches above a relevance floor
-      .filter((r) => r.kw > 0 || r.sem > 0.62)
+    });
+    // Embedding similarities are relative: keep results close to the best match,
+    // plus anything that matches the meaningful query words directly.
+    const best = Math.max(0, ...rowsScored.map((r) => r.sem));
+    scored = rowsScored
+      .filter((r) => r.kw > 0 || (r.sem >= 0.6 && r.sem >= best - 0.04))
       .map(({ pub, score }) => ({ pub, score }));
   } else {
     scored = filtered.map(({ pub }) => ({ pub, score: 0 }));

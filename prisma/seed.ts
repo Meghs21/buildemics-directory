@@ -1,10 +1,10 @@
 /* Seeds 10 sample student profiles plus one demo account for reviewers.
  * Run: npm run db:seed  (re-running is safe: it upserts by email). */
-import { PrismaClient } from "@prisma/client";
+import { createClient } from "../src/lib/db";
 import bcrypt from "bcryptjs";
 import { GoogleGenAI } from "@google/genai";
 
-const db = new PrismaClient();
+const db = createClient();
 
 type S = {
   name: string; grade: string; school: string; city: string; headline: string; bio: string;

@@ -4,6 +4,8 @@ import { asArray, LinkItem, ProjectItem, ResearchItem } from "@/lib/profile";
 import { ProfileEditor } from "@/components/ProfileEditor";
 
 export const dynamic = "force-dynamic";
+// Card generation (a server action on this page) can take a while if the AI falls back to another model.
+export const maxDuration = 60;
 export const metadata = { title: "My profile", robots: { index: false } };
 
 export default async function ProfilePage() {
